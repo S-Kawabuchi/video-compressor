@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TAPE/SIZE — 動画を指定サイズのMP4に圧縮</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12141a;
+    --surface:#1b1e26;
+    --surface-2:#232733;
+    --border:#2e323d;
+    --text:#ede9e3;
+    --text-muted:#888d9b;
+    --accent:#ffb020;
+    --accent-soft:rgba(255,176,32,.12);
+    --led:#5eead4;
+    --led-dim:#1f4d44;
+    --danger:#ff6b6b;
+    --danger-soft:rgba(255,107,107,.12);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:48px 20px 80px;
+    line-height:1.6;
+  }
+  .app{
+    width:100%;
+    max-width:640px;
+  }
+  header{
+    margin-bottom:28px;
+  }
+  .rec{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    letter-spacing:.18em;
+    color:var(--accent);
+    text-transform:uppercase;
+    margin-bottom:14px;
+  }
+  .rec-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 0 var(--accent-soft);
+    animation:pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{box-shadow:0 0 0 0 var(--accent-soft);}
+    50%{box-shadow:0 0 0 7px var(--accent-soft);}
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:clamp(28px,6vw,38px);
+    margin:0 0 8px;
+    letter-spacing:-0.01em;
+  }
+  .subtitle{
+    color:var(--text-muted);
+    font-size:14px;
+    max-width:46ch;
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    padding:24px;
+    margin-bottom:20px;
+  }
+  .drop{
+    border:1.5px dashed var(--border);
+    border-radius:10px;
+    padding:36px 20px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .drop:hover, .drop.dragover{
+    border-color:var(--accent);
+    background:var(--accent-soft);
+  }
+  .drop-icon{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:28px;
+    color:var(--accent);
+    margin-bottom:10px;
+    letter-spacing:.3em;
+  }
+  .drop-text{
+    font-size:14px;
+    color:var(--text);
+    font-weight:500;
+  }
+  .drop-sub{
+    font-size:12px;
+    color:var(--text-muted);
+    margin-top:6px;
+  }
+  input[type="file"]{display:none;}
+
+  .readout{
+    margin-top:18px;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px 16px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:13px;
+    display:none;
+  }
+  .readout.visible{display:block;}
+  .readout-row{
+    display:flex;
+    justify-content:space-between;
+    gap:12px;
+    padding:5px 0;
+    border-bottom:1px dashed var(--border);
+  }
+  .readout-row:last-child{border-bottom:none;}
+  .readout-row .label{color:var(--text-muted); letter-spacing:.05em;}
+  .readout-row .value{color:var(--led); text-align:right; word-break:break-all;}
+
+  .controls{
+    margin-top:20px;
+    display:flex;
+    align-items:flex-end;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .field{display:flex; flex-direction:column; gap:6px;}
+  .field label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.12em;
+    color:var(--text-muted);
+  }
+  .field .unit-input{
+    display:flex;
+    align-items:center;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .field input[type="number"]{
+    background:transparent;
+    border:none;
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-size:15px;
+    padding:9px 4px 9px 12px;
+    width:70px;
+    outline:none;
+  }
+  .field .unit{
+    padding:0 12px;
+    font-size:12px;
+    color:var(--text-muted);
+    font-family:'JetBrains Mono',monospace;
+  }
+
+  button{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:14px;
+    letter-spacing:.05em;
+    border:none;
+    border-radius:8px;
+    padding:12px 22px;
+    cursor:pointer;
+    transition:opacity .15s ease, transform .05s ease;
+  }
+  button:active{transform:scale(.98);}
+  button:disabled{opacity:.45; cursor:not-allowed;}
+  .btn-primary{
+    background:var(--accent);
+    color:#1a1305;
+    flex:1;
+    min-width:140px;
+  }
+  .btn-primary:hover:not(:disabled){opacity:.88;}
+  .btn-secondary{
+    background:transparent;
+    color:var(--text-muted);
+    border:1px solid var(--border);
+  }
+  .btn-secondary:hover{color:var(--text); border-color:var(--text-muted);}
+
+  /* waveform progress */
+  .wave-wrap{
+    margin-top:20px;
+    display:none;
+  }
+  .wave-wrap.visible{display:block;}
+  .wave{
+    display:flex;
+    align-items:center;
+    gap:2px;
+    height:48px;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:0 10px;
+    overflow:hidden;
+  }
+  .wave .bar{
+    flex:1;
+    background:var(--led-dim);
+    border-radius:2px;
+    transition:background .2s ease;
+  }
+  .wave .bar.active{background:var(--led);}
+  .wave-meta{
+    display:flex;
+    justify-content:space-between;
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px;
+    color:var(--text-muted);
+    margin-top:8px;
+  }
+  .wave-meta .pct{color:var(--led);}
+
+  .status{
+    margin-top:14px;
+    font-size:13px;
+    color:var(--text-muted);
+    min-height:18px;
+  }
+  .status.error{color:var(--danger);}
+
+  .result{
+    display:none;
+    margin-top:20px;
+    border:1px solid var(--led-dim);
+    background:rgba(94,234,212,.06);
+    border-radius:10px;
+    padding:16px;
+  }
+  .result.visible{display:block;}
+  .result-title{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:15px;
+    color:var(--led);
+    margin-bottom:10px;
+  }
+  .result a.download{
+    display:inline-block;
+    background:var(--led);
+    color:#06281f;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:14px;
+    text-decoration:none;
+    border-radius:8px;
+    padding:11px 20px;
+    margin-top:6px;
+  }
+  .result a.download:hover{opacity:.88;}
+
+  details.log{
+    margin-top:14px;
+  }
+  details.log summary{
+    cursor:pointer;
+    font-size:12px;
+    color:var(--text-muted);
+    letter-spacing:.05em;
+  }
+  details.log pre{
+    margin-top:8px;
+    background:#0c0e12;
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:10px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-muted);
+    max-height:160px;
+    overflow:auto;
+    white-space:pre-wrap;
+    word-break:break-all;
+  }
+
+  footer{
+    margin-top:28px;
+    font-size:12px;
+    color:var(--text-muted);
+    text-align:center;
+  }
+  footer a{color:var(--led); text-decoration:none;}
+  footer a:hover{text-decoration:underline;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="rec"><span class="rec-dot"></span> LOCAL ENCODE / ブラウザ内で処理</div>
+    <h1>動画を3MBのMP4に圧縮</h1>
+    <p class="subtitle">ファイルはサーバーに送信されません。すべてブラウザ内（ffmpeg.wasm）で処理されます。目標サイズを指定すると、動画の長さに応じてビットレートを自動計算して再エンコードします。</p>
+  </header>
+
+  <div class="card">
+    <div class="drop" id="drop">
+      <div class="drop-icon">▷ ▷ ▷</div>
+      <div class="drop-text">クリックして動画を選択 / ここにドラッグ&ドロップ</div>
+      <div class="drop-sub">対応形式: mp4, mov, avi, webm など（ブラウザが再生できる形式）</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+
+    <div class="readout" id="fileInfo">
+      <div class="readout-row"><span class="label">FILE</span><span class="value" id="infoName">—</span></div>
+      <div class="readout-row"><span class="label">LENGTH</span><span class="value" id="infoDuration">—</span></div>
+      <div class="readout-row"><span class="label">SOURCE SIZE</span><span class="value" id="infoSize">—</span></div>
+      <div class="readout-row"><span class="label">EST. BITRATE (V/A)</span><span class="value" id="infoBitrate">—</span></div>
+    </div>
+
+    <div class="controls">
+      <div class="field">
+        <label for="targetSize">目標サイズ</label>
+        <div class="unit-input">
+          <input type="number" id="targetSize" min="0.2" step="0.1" value="3">
+          <span class="unit">MB</span>
+        </div>
+      </div>
+      <button class="btn-primary" id="compressBtn" disabled>圧縮を開始</button>
+      <button class="btn-secondary" id="resetBtn" style="display:none;">別のファイルを選ぶ</button>
+    </div>
+
+    <div class="wave-wrap" id="waveWrap">
+      <div class="wave" id="wave"></div>
+      <div class="wave-meta">
+        <span id="waveLabel">エンコーダーを準備中…</span>
+        <span class="pct" id="wavePct">0%</span>
+      </div>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <div class="result" id="result">
+      <div class="result-title">圧縮が完了しました</div>
+      <div class="readout visible">
+        <div class="readout-row"><span class="label">OUTPUT SIZE</span><span class="value" id="outSize">—</span></div>
+        <div class="readout-row"><span class="label">TARGET SIZE</span><span class="value" id="outTarget">—</span></div>
+        <div class="readout-row"><span class="label">FILENAME</span><span class="value" id="outName">—</span></div>
+      </div>
+      <a class="download" id="downloadLink" download>ダウンロード (.mp4)</a>
+    </div>
+
+    <details class="log">
+      <summary>処理ログを表示</summary>
+      <pre id="logBox"></pre>
+    </details>
+  </div>
+
+  <footer>
+    すべての処理はあなたの端末内で完結します（アップロードなし）。<br>
+    Powered by <a href="https://github.com/ffmpegwasm/ffmpeg.wasm" target="_blank" rel="noopener">ffmpeg.wasm</a>
+  </footer>
+</div>
+
+<script type="module">
+import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
+import { fetchFile, toBlobURL } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js";
+
+const drop = document.getElementById('drop');
+const fileInput = document.getElementById('fileInput');
+const fileInfo = document.getElementById('fileInfo');
+const infoName = document.getElementById('infoName');
+const infoDuration = document.getElementById('infoDuration');
+const infoSize = document.getElementById('infoSize');
+const infoBitrate = document.getElementById('infoBitrate');
+const targetSizeInput = document.getElementById('targetSize');
+const compressBtn = document.getElementById('compressBtn');
+const resetBtn = document.getElementById('resetBtn');
+const waveWrap = document.getElementById('waveWrap');
+const wave = document.getElementById('wave');
+const waveLabel = document.getElementById('waveLabel');
+const wavePct = document.getElementById('wavePct');
+const statusEl = document.getElementById('status');
+const result = document.getElementById('result');
+const outSize = document.getElementById('outSize');
+const outTarget = document.getElementById('outTarget');
+const outName = document.getElementById('outName');
+const downloadLink = document.getElementById('downloadLink');
+const logBox = document.getElementById('logBox');
+
+const BAR_COUNT = 56;
+for (let i = 0; i < BAR_COUNT; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'bar';
+  // gentle pseudo-random height pattern, deterministic
+  const h = 30 + Math.round(18 * Math.abs(Math.sin(i * 0.7)));
+  bar.style.height = h + '%';
+  wave.appendChild(bar);
+}
+const bars = wave.querySelectorAll('.bar');
+
+let ffmpeg = null;
+let ffmpegReady = false;
+let currentFile = null;
+let currentDuration = 0;
+let outputObjectUrl = null;
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  const units = ['KB', 'MB', 'GB'];
+  let val = bytes;
+  let unit = -1;
+  do { val /= 1024; unit++; } while (val >= 1024 && unit < units.length - 1);
+  return val.toFixed(2) + ' ' + units[unit];
+}
+
+function formatDuration(sec) {
+  if (!isFinite(sec)) return '—';
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = Math.floor(sec % 60);
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+function setStatus(msg, isError = false) {
+  statusEl.textContent = msg;
+  statusEl.classList.toggle('error', isError);
+}
+
+function setWaveProgress(fraction) {
+  const lit = Math.round(fraction * BAR_COUNT);
+  bars.forEach((b, i) => b.classList.toggle('active', i < lit));
+  wavePct.textContent = Math.round(fraction * 100) + '%';
+}
+
+function computeBitrates(durationSec, targetMB) {
+  const SAFETY = 0.96; // leave headroom for container/mux overhead
+  const targetBits = targetMB * 1024 * 1024 * 8 * SAFETY;
+  let totalKbps = targetBits / durationSec / 1000;
+
+  let audioKbps;
+  if (totalKbps > 320) audioKbps = 128;
+  else if (totalKbps > 160) audioKbps = 96;
+  else if (totalKbps > 80) audioKbps = 64;
+  else audioKbps = 32;
+
+  let videoKbps = Math.floor(totalKbps - audioKbps);
+
+  if (videoKbps < 60) {
+    videoKbps = Math.max(30, Math.floor(totalKbps * 0.7));
+    audioKbps = Math.max(16, Math.floor(totalKbps - videoKbps));
+  }
+
+  return {
+    videoKbps: Math.max(30, videoKbps),
+    audioKbps: Math.max(16, audioKbps)
+  };
+}
+
+async function ensureFfmpeg() {
+  if (ffmpegReady) return;
+  setWaveProgress(0);
+  waveWrap.classList.add('visible');
+  waveLabel.textContent = 'エンコーダーを読み込み中…（初回のみ数十MBのダウンロードが発生します）';
+
+  ffmpeg = new FFmpeg();
+  ffmpeg.on('log', ({ message }) => {
+    logBox.textContent += message + '\n';
+    logBox.scrollTop = logBox.scrollHeight;
+  });
+
+  const baseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+  await ffmpeg.load({
+    coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+    wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+  });
+
+  ffmpegReady = true;
+}
+
+function handleFile(file) {
+  if (!file) return;
+  currentFile = file;
+  result.classList.remove('visible');
+  setStatus('');
+  logBox.textContent = '';
+
+  const url = URL.createObjectURL(file);
+  const videoEl = document.createElement('video');
+  videoEl.preload = 'metadata';
+  videoEl.src = url;
+  videoEl.onloadedmetadata = () => {
+    currentDuration = videoEl.duration || 0;
+    URL.revokeObjectURL(url);
+
+    infoName.textContent = file.name;
+    infoDuration.textContent = formatDuration(currentDuration);
+    infoSize.textContent = formatBytes(file.size);
+    updateBitrateEstimate();
+
+    fileInfo.classList.add('visible');
+    compressBtn.disabled = false;
+    resetBtn.style.display = 'inline-block';
+  };
+  videoEl.onerror = () => {
+    setStatus('動画の長さを取得できませんでした。別のファイルをお試しください。', true);
+  };
+}
+
+function updateBitrateEstimate() {
+  const targetMB = parseFloat(targetSizeInput.value) || 0;
+  if (!currentDuration || targetMB <= 0) {
+    infoBitrate.textContent = '—';
+    return;
+  }
+  const { videoKbps, audioKbps } = computeBitrates(currentDuration, targetMB);
+  infoBitrate.textContent = `${videoKbps} kbps / ${audioKbps} kbps`;
+}
+
+targetSizeInput.addEventListener('input', updateBitrateEstimate);
+
+drop.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+['dragenter', 'dragover'].forEach(evt =>
+  drop.addEventListener(evt, (e) => {
+    e.preventDefault();
+    drop.classList.add('dragover');
+  })
+);
+['dragleave', 'drop'].forEach(evt =>
+  drop.addEventListener(evt, (e) => {
+    e.preventDefault();
+    drop.classList.remove('dragover');
+  })
+);
+drop.addEventListener('drop', (e) => {
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('video/')) {
+    handleFile(file);
+  } else {
+    setStatus('動画ファイルを選択してください。', true);
+  }
+});
+
+resetBtn.addEventListener('click', () => {
+  currentFile = null;
+  currentDuration = 0;
+  fileInput.value = '';
+  fileInfo.classList.remove('visible');
+  result.classList.remove('visible');
+  waveWrap.classList.remove('visible');
+  compressBtn.disabled = true;
+  resetBtn.style.display = 'none';
+  setStatus('');
+  logBox.textContent = '';
+  if (outputObjectUrl) {
+    URL.revokeObjectURL(outputObjectUrl);
+    outputObjectUrl = null;
+  }
+});
+
+compressBtn.addEventListener('click', async () => {
+  if (!currentFile) return;
+  const targetMB = parseFloat(targetSizeInput.value);
+  if (!targetMB || targetMB <= 0) {
+    setStatus('目標サイズには正の数値を入力してください。', true);
+    return;
+  }
+  if (!currentDuration || !isFinite(currentDuration)) {
+    setStatus('動画の長さが取得できないため計算できません。', true);
+    return;
+  }
+
+  compressBtn.disabled = true;
+  resetBtn.style.display = 'none';
+  result.classList.remove('visible');
+  waveWrap.classList.add('visible');
+  setWaveProgress(0);
+  setStatus('');
+
+  try {
+    await ensureFfmpeg();
+
+    const { videoKbps, audioKbps } = computeBitrates(currentDuration, targetMB);
+
+    waveLabel.textContent = `エンコード中… (映像 ${videoKbps}kbps / 音声 ${audioKbps}kbps)`;
+
+    const ext = (currentFile.name.split('.').pop() || 'mp4').toLowerCase();
+    const inputName = `input.${ext}`;
+    const outputName = 'output.mp4';
+
+    await ffmpeg.writeFile(inputName, await fetchFile(currentFile));
+
+    const progressHandler = ({ progress }) => {
+      const p = Math.min(Math.max(progress, 0), 1);
+      setWaveProgress(p);
+    };
+    ffmpeg.on('progress', progressHandler);
+
+    await ffmpeg.exec([
+      '-i', inputName,
+      '-map', '0:v:0',
+      '-map', '0:a:0?',
+      '-c:v', 'libx264',
+      '-preset', 'medium',
+      '-b:v', `${videoKbps}k`,
+      '-maxrate', `${Math.round(videoKbps * 1.2)}k`,
+      '-bufsize', `${videoKbps * 2}k`,
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', `${audioKbps}k`,
+      '-movflags', '+faststart',
+      '-y', outputName
+    ]);
+
+    ffmpeg.off('progress', progressHandler);
+    setWaveProgress(1);
+    waveLabel.textContent = '完了';
+
+    const data = await ffmpeg.readFile(outputName);
+    const blob = new Blob([data.buffer], { type: 'video/mp4' });
+
+    if (outputObjectUrl) URL.revokeObjectURL(outputObjectUrl);
+    outputObjectUrl = URL.createObjectURL(blob);
+
+    const baseName = currentFile.name.replace(/\.[^/.]+$/, '');
+    const downloadName = `${baseName}_compressed.mp4`;
+
+    downloadLink.href = outputObjectUrl;
+    downloadLink.download = downloadName;
+    outName.textContent = downloadName;
+    outSize.textContent = formatBytes(blob.size);
+    outTarget.textContent = `${targetMB} MB`;
+    result.classList.add('visible');
+
+    await ffmpeg.deleteFile(inputName);
+    await ffmpeg.deleteFile(outputName);
+
+    setStatus('');
+  } catch (err) {
+    console.error(err);
+    setStatus('エンコード中にエラーが発生しました。詳細はログを確認してください。', true);
+  } finally {
+    compressBtn.disabled = false;
+    resetBtn.style.display = 'inline-block';
+  }
+});
+</script>
+</body>
+</html>
