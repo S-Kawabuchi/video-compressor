@@ -329,6 +329,7 @@
       <div class="readout-row"><span class="label">SOURCE SIZE</span><span class="value" id="infoSize">—</span></div>
       <div class="readout-row"><span class="label">EST. BITRATE (V/A)</span><span class="value" id="infoBitrate">—</span></div>
     </div>
+    <div class="status" id="bitrateWarning" style="display:none;"></div>
 
     <div class="controls">
       <div class="field">
@@ -385,6 +386,7 @@ const infoName = document.getElementById('infoName');
 const infoDuration = document.getElementById('infoDuration');
 const infoSize = document.getElementById('infoSize');
 const infoBitrate = document.getElementById('infoBitrate');
+const bitrateWarning = document.getElementById('bitrateWarning');
 const targetSizeInput = document.getElementById('targetSize');
 const compressBtn = document.getElementById('compressBtn');
 const resetBtn = document.getElementById('resetBtn');
@@ -483,9 +485,15 @@ async function ensureFfmpeg() {
   });
 
   const baseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+  const ffmpegPkgURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm';
   await ffmpeg.load({
     coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
     wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm'),
+    // ffmpeg.wasm spawns a Worker internally. Without this, the worker script
+    // is requested from the CDN origin, which browsers block as a
+    // cross-origin Worker (SecurityError: Failed to construct 'Worker').
+    // Fetching it as a blob makes it same-origin.
+    classWorkerURL: await toBlobURL(`${ffmpegPkgURL}/worker.js`, 'text/javascript'),
   });
 
   ffmpegReady = true;
@@ -524,10 +532,20 @@ function updateBitrateEstimate() {
   const targetMB = parseFloat(targetSizeInput.value) || 0;
   if (!currentDuration || targetMB <= 0) {
     infoBitrate.textContent = '—';
+    bitrateWarning.style.display = 'none';
     return;
   }
   const { videoKbps, audioKbps } = computeBitrates(currentDuration, targetMB);
   infoBitrate.textContent = `${videoKbps} kbps / ${audioKbps} kbps`;
+
+  if (videoKbps < 100) {
+    bitrateWarning.style.display = 'block';
+    bitrateWarning.classList.add('error');
+    bitrateWarning.textContent = `この長さ(${formatDuration(currentDuration)})に対して目標サイズ${targetMB}MBは小さすぎるため、映像ビットレートが${videoKbps}kbpsとかなり低くなります。画質が大きく劣化する可能性があります。目標サイズを上げることを推奨します。`;
+  } else {
+    bitrateWarning.style.display = 'none';
+    bitrateWarning.classList.remove('error');
+  }
 }
 
 targetSizeInput.addEventListener('input', updateBitrateEstimate);
@@ -561,6 +579,7 @@ resetBtn.addEventListener('click', () => {
   currentDuration = 0;
   fileInput.value = '';
   fileInfo.classList.remove('visible');
+  bitrateWarning.style.display = 'none';
   result.classList.remove('visible');
   waveWrap.classList.remove('visible');
   compressBtn.disabled = true;
@@ -653,7 +672,11 @@ compressBtn.addEventListener('click', async () => {
     setStatus('');
   } catch (err) {
     console.error(err);
-    setStatus('エンコード中にエラーが発生しました。詳細はログを確認してください。', true);
+    const detail = (err && (err.message || err.toString())) || '不明なエラー';
+    setStatus(`エンコード中にエラーが発生しました: ${detail}`, true);
+    logBox.textContent += `\n[ERROR] ${detail}\n`;
+    if (err && err.stack) logBox.textContent += err.stack + '\n';
+    logBox.scrollTop = logBox.scrollHeight;
   } finally {
     compressBtn.disabled = false;
     resetBtn.style.display = 'inline-block';
